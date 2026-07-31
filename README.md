@@ -17,7 +17,15 @@ laadpaal- en PV-sturing combineert met dynamische energieprijzen (day-ahead).
 Dit is de **kernlogica** (prijsberekening, sturing, dataopslag) - niet de
 daadwerkelijke hardware-aansturing. Zie [Scope](#scope) hieronder.
 
+## Dashboard
+
+![Energiedashboard](dashboard.gif)
+
+De pijlen en waardes verversen elke 5 seconden, gebaseerd op `energy.json`.
+
 ## Architectuur
+
+![Architectuurschema van E_manager](architecture.png)
 
 Alle communicatie tussen de losse Python-processen loopt via drie gedeelde
 JSON-bestanden (`share/`), met file-locking en atomic writes
@@ -69,8 +77,11 @@ moeten lezen/schrijven om zelf een vergelijkbare integratie te bouwen.
 ```bash
 git clone https://github.com/Pyroil/E_manager.git
 cd E_manager
+
 pip install python-dotenv requests apscheduler flask flask-cors pyserial --break-system-packages
 sudo apt install python3-systemd
+
+mkdir -p share logs
 
 cp .env.example .env
 # vul .env in met je eigen Enever_token en Weerlive_token
@@ -88,20 +99,77 @@ Pas `config.py` aan naar jouw situatie: `P1_SERIAL_PORT` (check met
 `ls /dev/serial/by-id/`), `WP_MAX_SETPOINT`, `LP_MIN_AMP`, en de overige
 drempelwaardes naar wat voor jouw installatie logisch is.
 
-## Testen zonder eigen hardware
+## Opstarten en testen
 
 `simulate_readers.py` simuleert alle externe reader-scripts (warmtepomp,
 laadpaal, PV-omvormer) met plausibele testwaarden, zodat je `E_manager.py`
-en het dashboard kunt testen zonder de daadwerkelijke apparaten:
+en het dashboard kunt testen zonder de daadwerkelijke apparaten. `p1_reader.py`
+kun je met of zonder echte P1-hardware laten meedraaien (zie de opmerking
+hieronder over `SIMULATE_P1_READER` in `simulate_readers.py`).
+
+**1. Test eerst in de voorgrond**, één proces per terminal (of tmux/screen-
+venster), zodat je meteen fouten ziet:
 
 ```bash
-python3 simulate_readers.py &
-python3 E_manager.py &
-python3 p1_reader.py &
+python3 simulate_readers.py
+```
+```bash
+python3 p1_reader.py
+```
+```bash
+python3 E_manager.py
+```
+```bash
 cd webapp && python3 app.py
 ```
 
-Zet `simulate_readers.py` uit zodra je eigen reader-scripts draaien.
+Dashboard bereikbaar op `http://<ip>:5001/`. De front-end (`E_manager.js`)
+verwacht standaard de route `/E_manager/` (zonder prefix) - draai je achter
+een reverse proxy met een andere prefix, pas dan `API_URL` bovenin dat
+bestand aan.
+
+**2. Als alles goed draait, naar de achtergrond:**
+
+```bash
+nohup python3 simulate_readers.py > /tmp/simulate.log 2>&1 &
+nohup python3 p1_reader.py > /tmp/p1.log 2>&1 &
+nohup python3 E_manager.py > /tmp/emanager.log 2>&1 &
+cd webapp && nohup python3 app.py > /tmp/webapp.log 2>&1 &
+```
+
+**3. Verificatie:**
+
+```bash
+tail -f logs/system.log
+cat share/reader_data.json
+cat share/setpoints.json
+cat share/energy.json
+```
+
+Zet `simulate_readers.py` uit (`pkill -f simulate_readers.py`) zodra je
+eigen reader-scripts (of een echte `p1_reader.py`) draaien - anders
+overschrijven ze elkaars data op dezelfde keys. Als je `p1_reader.py` wél
+met echte hardware laat draaien naast `simulate_readers.py`, zet dan
+`SIMULATE_P1_READER = False` bovenin `simulate_readers.py`, zodat de
+simulatie niet de echte meterstand overschrijft.
+
+### Let op: uur- en dagcijfers verschijnen pas na verloop van tijd
+
+Het dashboard toont naast de actuele stromen ook een uur- en 24-uurs-
+overzicht (verbruik, levering, kosten). Deze cijfers komen uit
+`E_manager.py`'s `store_hourly_snapshot()`, die vergelijkt met eerder
+opgeslagen meterstanden in `HourlyMeter` (de database). Dat betekent:
+
+- De **1-uurs cijfers** verschijnen pas nadat er minstens **1 uur** aan
+  echte meterdata is opgebouwd (dus na het eerste volledige uur draaien
+  met een echte `p1_reader.py`).
+- De **24-uurs cijfers** verschijnen pas na een **volledige dag**.
+- Met alleen `simulate_readers.py` (zonder echte P1-hardware) verschijnen
+  deze cijfers **nooit**, omdat de gesimuleerde data niet in `HourlyMeter`
+  terechtkomt - dat vereist echte DSMR-telegrammen via `p1_reader.py`.
+
+Tot die tijd toont het dashboard hier `0.00` (geen foutmelding of `NaN`) -
+dat is verwacht gedrag, geen bug.
 
 ## Credits / gebruikte externe bibliotheken
 
