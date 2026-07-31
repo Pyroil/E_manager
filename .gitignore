@@ -1,0 +1,20 @@
+# Secrets
+.env
+
+# Runtime data (JSON-bestanden, locks, database)
+share/*.json
+share/*.lock
+E_manager.db
+
+# Logs
+logs/*.log
+logs/*.csv
+logs/*.log.1
+
+# Python
+__pycache__/
+*.pyc
+
+# Virtualenv
+venv/
+.venv/
