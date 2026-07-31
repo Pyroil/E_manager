@@ -67,7 +67,7 @@ moeten lezen/schrijven om zelf een vergelijkbare integratie te bouwen.
 ## Installatie
 
 ```bash
-git clone <deze-repo>
+git clone https://github.com/Pyroil/E_manager.git
 cd E_manager
 pip install python-dotenv requests apscheduler flask flask-cors pyserial --break-system-packages
 sudo apt install python3-systemd
