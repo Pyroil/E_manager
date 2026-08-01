@@ -123,7 +123,7 @@ DEGREE_DAY_DIVISOR = 3.6        # kJ -> kWh
 
 # --- PVmanager (Fronius PV-omvormer) ------------------------------------
 PV_EXPORT_THRESHOLD = 1.5   # levering (kW) boven welke de limiet wordt afgebouwd
-PV_LIMIT_MIN        = 100   # ondergrens vermogenslimiet (%) - pas aan als PV-management moet werken
+PV_LIMIT_MIN        = 10    # ondergrens vermogenslimiet (%) - LET OP, als PV_LIMIT_MIN = 0 dan kan de omvormer uitvallen en moet je resetten!!!
 PV_LIMIT_MAX        = 100   # bovengrens vermogenslimiet (%) - pas aan als PV-management moet werken
 PV_DECREASE_FACTOR  = 10    # afbouwsnelheid limiet t.o.v. overschrijding export-drempel
 PV_DECREASE_BASE    = 5     # basisafbouw zodra export > PV_EXPORT_THRESHOLD
